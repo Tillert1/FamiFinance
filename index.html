@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FamiFinance - Official Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --fm-green: #00823c; 
+            --fm-blue: #0033a0; 
+        }
+        body { font-family: 'Inter', sans-serif; background-color: #f0f4f8; }
+        .bg-fm-brand { background: linear-gradient(135deg, var(--fm-blue) 0%, var(--fm-green) 100%); }
+        .text-fm-blue { color: var(--fm-blue); }
+        .text-fm-green { color: var(--fm-green); }
+        
+        /* Custom Button Hover */
+        .btn-fm-blue { background-color: var(--fm-blue); transition: background 0.3s ease; }
+        .btn-fm-blue:hover { background-color: #002270; }
+        .btn-fm-green { background-color: var(--fm-green); transition: background 0.3s ease; }
+        .btn-fm-green:hover { background-color: #00602d; }
+        
+        .card-fm { background: white; border-bottom: 4px solid var(--fm-green); border-radius: 1rem; }
+    </style>
+</head>
+<body>
+
+    <div id="login-page" class="min-h-screen flex items-center justify-center p-4 bg-fm-brand">
+        <div class="bg-white p-8 md:p-12 rounded-3xl shadow-2xl w-full max-w-md border-t-8 border-fm-green">
+            <div class="text-center mb-8">
+                <h1 class="text-4xl font-black text-fm-blue tracking-tight">Fami<span class="text-fm-green">Finance</span></h1>
+                <p class="text-gray-400 mt-2">Sistem Monitoring Keuangan Resmi</p>
+            </div>
+            <input type="text" id="username" placeholder="Username (admin)" class="w-full p-4 mb-4 bg-gray-50 rounded-xl border border-gray-200 focus:ring-2 focus:ring-fm-green outline-none transition">
+            <input type="password" id="password" placeholder="Password (123)" class="w-full p-4 mb-6 bg-gray-50 rounded-xl border border-gray-200 focus:ring-2 focus:ring-fm-green outline-none transition">
+            <button onclick="handleLogin()" class="w-full btn-fm-blue text-white p-4 rounded-xl font-bold shadow-lg shadow-blue-200">Login Akses</button>
+            <p id="error-msg" class="text-red-500 text-sm mt-4 hidden text-center font-semibold">Username atau Password salah!</p>
+        </div>
+    </div>
+
+    <div id="dashboard-page" class="hidden min-h-screen">
+        <nav class="bg-white p-6 shadow-sm flex justify-between items-center sticky top-0 z-50 border-b border-gray-100">
+            <div class="text-2xl font-black text-fm-blue uppercase tracking-wider">Fami<span class="text-fm-green">Finance</span></div>
+            <button onclick="location.reload()" class="text-sm font-semibold text-gray-500 hover:text-red-600 transition">Log Out</button>
+        </nav>
+
+        <main class="p-6 max-w-6xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="card-fm p-6 shadow-sm">
+                    <p class="text-gray-400 text-xs uppercase font-bold tracking-widest">Total Saldo</p>
+                    <h3 id="display-saldo" class="text-3xl font-black text-gray-800 mt-2">Rp 0</h3>
+                </div>
+                <div class="card-fm p-6 shadow-sm border-fm-blue">
+                    <p class="text-gray-400 text-xs uppercase font-bold tracking-widest">Pemasukan</p>
+                    <h3 id="display-in" class="text-3xl font-black text-fm-green mt-2">Rp 0</h3>
+                </div>
+                <div class="card-fm p-6 shadow-sm">
+                    <p class="text-gray-400 text-xs uppercase font-bold tracking-widest">Pengeluaran</p>
+                    <h3 id="display-out" class="text-3xl font-black text-fm-blue mt-2">Rp 0</h3>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
+                    <h2 class="font-black text-xl text-gray-800 mb-6 flex items-center">
+                        <span class="bg-fm-green text-white w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm">+</span> Input Transaksi
+                    </h2>
+                    <input type="text" id="desc" placeholder="Keterangan" class="w-full p-4 mb-4 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-fm-green outline-none">
+                    <input type="number" id="amount" placeholder="Jumlah (Rp)" class="w-full p-4 mb-4 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-fm-green outline-none">
+                    <select id="type" class="w-full p-4 mb-6 bg-gray-50 border border-gray-200 rounded-xl outline-none">
+                        <option value="in">Pemasukan</option>
+                        <option value="out">Pengeluaran</option>
+                    </select>
+                    <button onclick="addTransaction()" class="w-full btn-fm-green text-white p-4 rounded-xl font-bold">Simpan Transaksi</button>
+                </div>
+                
+                <div class="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
+                    <h2 class="font-black text-xl text-gray-800 mb-6">Visualisasi Anggaran</h2>
+                    <div class="h-64">
+                        <canvas id="myChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let transactions = [];
+        let chart;
+
+        function handleLogin() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            if(user === "admin" && pass === "123") {
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('dashboard-page').classList.remove('hidden');
+            } else {
+                document.getElementById('error-msg').classList.remove('hidden');
+            }
+        }
+
+        function addTransaction() {
+            const desc = document.getElementById('desc').value;
+            const amount = parseFloat(document.getElementById('amount').value);
+            const type = document.getElementById('type').value;
+            if(!desc || !amount) return;
+
+            transactions.push({desc, amount, type});
+            updateStats();
+        }
+
+        function updateStats() {
+            const inVal = transactions.filter(t => t.type === 'in').reduce((a, b) => a + b.amount, 0);
+            const outVal = transactions.filter(t => t.type === 'out').reduce((a, b) => a + b.amount, 0);
+            
+            document.getElementById('display-saldo').innerText = `Rp ${(inVal - outVal).toLocaleString()}`;
+            document.getElementById('display-in').innerText = `Rp ${inVal.toLocaleString()}`;
+            document.getElementById('display-out').innerText = `Rp ${outVal.toLocaleString()}`;
+            
+            const ctx = document.getElementById('myChart').getContext('2d');
+            if(chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: 'doughnut',
+                data: { labels: ['Pemasukan', 'Pengeluaran'], datasets: [{ data: [inVal, outVal], backgroundColor: ['#00823c', '#0033a0'] }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+    </script>
+</body>
+</html>
